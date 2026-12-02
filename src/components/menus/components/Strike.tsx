@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-export const Strike = () => {
+export const Strike = memo(() => {
   const { editor } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) => currentEditor.isActive('strike'),
+  });
 
   return (
     <a
       title="Strike"
-      className={editor.isActive('strike') ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => editor.chain().focus().toggleStrike().run()}
     >
       <svg
@@ -27,4 +33,6 @@ export const Strike = () => {
       </svg>
     </a>
   );
-};
+});
+
+Strike.displayName = 'StrikeMenuItem';

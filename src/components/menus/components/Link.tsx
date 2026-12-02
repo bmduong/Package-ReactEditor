@@ -1,18 +1,26 @@
-import React, { useCallback } from 'react';
+import React, { memo, useCallback } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-export const Link = () => {
-  const { editor, config } = useEditorData();
+export const Link = memo(() => {
+  const { editor, configRef } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) => currentEditor.isActive('link'),
+  });
 
   const setLink = useCallback(() => {
-    const previousUrl = editor.getAttributes('link').href;
+    const previousUrl = editor.getAttributes('link').href || '';
 
     const run = (url: string) => {
+      if (editor.isDestroyed) {
+        return;
+      }
+
       if (!url) {
         if (previousUrl) {
           editor.chain().focus().extendMarkRange('link').unsetLink().run();
         }
-
         return;
       }
 
@@ -28,8 +36,9 @@ export const Link = () => {
       }
     };
 
-    if (config.popupLink) {
-      config.popupLink(previousUrl, run);
+    const popupLink = configRef.current.popupLink;
+    if (popupLink) {
+      popupLink(previousUrl, run);
     } else {
       const url = window.prompt('URL', previousUrl);
       if (url === null) {
@@ -38,12 +47,13 @@ export const Link = () => {
 
       run(url);
     }
-  }, [editor, config]);
+  }, [editor, configRef]);
 
   return (
     <a
       title="Link"
-      className={editor.isActive('link') ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={setLink}
     >
       <svg
@@ -62,4 +72,6 @@ export const Link = () => {
       </svg>
     </a>
   );
-};
+});
+
+Link.displayName = 'LinkMenuItem';

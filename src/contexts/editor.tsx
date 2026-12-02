@@ -1,10 +1,10 @@
-import React, { createContext, ReactNode } from 'react';
+import React, { createContext, RefObject, ReactNode } from 'react';
 import { Editor } from '@tiptap/react';
-import { EditorConfig } from '../types';
+import { ResolvedEditorConfig } from '../types';
 
 export type EditorContextData = {
   editor: Editor;
-  config: EditorConfig;
+  configRef: RefObject<ResolvedEditorConfig>;
 };
 
 export const EditorContext = createContext<EditorContextData | null>(null);

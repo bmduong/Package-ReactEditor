@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-export const CodeBlock = () => {
+export const CodeBlock = memo(() => {
   const { editor } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      currentEditor.isActive('codeBlock'),
+  });
 
   return (
     <a
       title="Code Block"
-      className={editor.isActive('codeBlock') ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => editor.chain().focus().toggleCodeBlock().run()}
     >
       <svg
@@ -26,4 +33,6 @@ export const CodeBlock = () => {
       </svg>
     </a>
   );
-};
+});
+
+CodeBlock.displayName = 'CodeBlockMenuItem';

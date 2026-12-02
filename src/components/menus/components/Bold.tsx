@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-export const Bold = () => {
+export const Bold = memo(() => {
   const { editor } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) => currentEditor.isActive('bold'),
+  });
 
   return (
     <a
       title="Bold"
-      className={editor.isActive('bold') ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => editor.chain().focus().toggleBold().run()}
     >
       <svg
@@ -25,4 +31,6 @@ export const Bold = () => {
       </svg>
     </a>
   );
-};
+});
+
+Bold.displayName = 'BoldMenuItem';

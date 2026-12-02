@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { useEditorData } from '../../../hooks';
 
-export const Mention = () => {
+export const Mention = memo(() => {
   const { editor } = useEditorData();
 
   return (
-    <a title="Mention" onClick={() => editor.chain().focus().insertContent(' @').run()}>
+    <a
+      title="Mention"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => editor.chain().focus().insertContent(' @').run()}
+    >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="24"
@@ -22,4 +26,6 @@ export const Mention = () => {
       </svg>
     </a>
   );
-};
+});
+
+Mention.displayName = 'MentionMenuItem';

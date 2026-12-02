@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-export const Blockquote = () => {
+export const Blockquote = memo(() => {
   const { editor } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      currentEditor.isActive('blockquote'),
+  });
 
   return (
     <a
       title="Blockquote"
-      className={editor.isActive('blockquote') ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => editor.chain().focus().toggleBlockquote().run()}
     >
       <svg
@@ -26,4 +33,6 @@ export const Blockquote = () => {
       </svg>
     </a>
   );
-};
+});
+
+Blockquote.displayName = 'BlockquoteMenuItem';

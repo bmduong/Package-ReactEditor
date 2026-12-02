@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-export const BulletList = () => {
+export const BulletList = memo(() => {
   const { editor } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      currentEditor.isActive('bulletList'),
+  });
 
   return (
     <a
       title="Bulleted List"
-      className={editor.isActive('bulletList') ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => editor.chain().focus().toggleBulletList().run()}
     >
       <svg
@@ -30,4 +37,6 @@ export const BulletList = () => {
       </svg>
     </a>
   );
-};
+});
+
+BulletList.displayName = 'BulletListMenuItem';

@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-export const Underline = () => {
+export const Underline = memo(() => {
   const { editor } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      currentEditor.isActive('underline'),
+  });
 
   return (
     <a
       title="Underline"
-      className={editor.isActive('underline') ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => editor.chain().focus().toggleUnderline().run()}
     >
       <svg
@@ -26,4 +33,6 @@ export const Underline = () => {
       </svg>
     </a>
   );
-};
+});
+
+Underline.displayName = 'UnderlineMenuItem';

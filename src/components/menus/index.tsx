@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import {
   Blockquote,
   Bold,
@@ -18,94 +18,63 @@ import {
 } from './components';
 import { MenuItem, MenuItems } from '../../types';
 
-const EditorMenu = ({ items }: { items: MenuItems }) => {
+const EditorMenu = memo(({ items }: { items: MenuItems }) => {
   return (
     <div className="editor-menu">
       {items.map((name, i) => (
-        <Item key={i} name={name} />
+        <Item key={`${name || 'sep'}-${i}`} name={name} />
       ))}
     </div>
   );
-};
+});
 
-const Item = ({ name }: { name: MenuItem }) => {
-  if (name === 'bold') {
-    return <Bold />;
+EditorMenu.displayName = 'EditorMenu';
+
+const Item = memo(({ name }: { name: MenuItem }) => {
+  switch (name) {
+    case 'bold':
+      return <Bold />;
+    case 'italic':
+      return <Italic />;
+    case 'underline':
+      return <Underline />;
+    case 'strike':
+      return <Strike />;
+    case 'h1':
+      return <Heading level={1} />;
+    case 'h2':
+      return <Heading level={2} />;
+    case 'h3':
+      return <Heading level={3} />;
+    case 'h4':
+      return <Heading level={4} />;
+    case 'h5':
+      return <Heading level={5} />;
+    case 'h6':
+      return <Heading level={6} />;
+    case 'link':
+      return <Link />;
+    case 'image':
+      return <Image />;
+    case 'file':
+      return <File />;
+    case 'mention':
+      return <Mention />;
+    case 'bullet-list':
+      return <BulletList />;
+    case 'ordered-list':
+      return <OrderedList />;
+    case 'blockquote':
+      return <Blockquote />;
+    case 'code-block':
+      return <CodeBlock />;
+    case 'text-align':
+      return <TextAlign />;
+    default:
+      return <Separation />;
   }
+});
 
-  if (name === 'italic') {
-    return <Italic />;
-  }
-
-  if (name === 'underline') {
-    return <Underline />;
-  }
-
-  if (name === 'strike') {
-    return <Strike />;
-  }
-
-  if (name === 'h1') {
-    return <Heading level={1} />;
-  }
-
-  if (name === 'h2') {
-    return <Heading level={2} />;
-  }
-
-  if (name === 'h3') {
-    return <Heading level={3} />;
-  }
-
-  if (name === 'h4') {
-    return <Heading level={4} />;
-  }
-
-  if (name === 'h5') {
-    return <Heading level={5} />;
-  }
-
-  if (name === 'h6') {
-    return <Heading level={6} />;
-  }
-
-  if (name === 'link') {
-    return <Link />;
-  }
-
-  if (name === 'image') {
-    return <Image />;
-  }
-
-  if (name === 'file') {
-    return <File />;
-  }
-
-  if (name === 'mention') {
-    return <Mention />;
-  }
-
-  if (name === 'bullet-list') {
-    return <BulletList />;
-  }
-
-  if (name === 'ordered-list') {
-    return <OrderedList />;
-  }
-
-  if (name === 'blockquote') {
-    return <Blockquote />;
-  }
-
-  if (name === 'code-block') {
-    return <CodeBlock />;
-  }
-
-  if (name === 'text-align') {
-    return <TextAlign />;
-  }
-
-  return <Separation />;
-};
+Item.displayName = 'EditorMenuItem';
 
 export default EditorMenu;

@@ -1,0 +1,1 @@
+{"version":3,"file":"MentionList.d.ts","sourceRoot":"","sources":["../../src/components/MentionList.tsx"],"names":[],"mappings":"AAAA,OAAO,KAKN,MAAM,OAAO,CAAC;AACf,OAAO,EAAE,sBAAsB,EAAE,eAAe,EAAE,MAAM,oBAAoB,CAAC;AAC7E,OAAO,EAAE,cAAc,EAAE,MAAM,UAAU,CAAC;AAE1C,MAAM,MAAM,cAAc,GAAG;IAC3B,SAAS,EAAE,CAAC,KAAK,EAAE,sBAAsB,KAAK,OAAO,CAAC;CACvD,CAAC;AAEF,eAAO,MAAM,WAAW,6GAiEtB,CAAC"}

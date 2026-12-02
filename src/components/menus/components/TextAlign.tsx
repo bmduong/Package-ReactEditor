@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-type Type = 'left' | 'center' | 'right' | 'justify';
+type AlignType = 'left' | 'center' | 'right' | 'justify';
 
-const Svg = ({ type }: { type: Type }) => {
+const Svg = memo(({ type }: { type: AlignType }) => {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -43,25 +44,59 @@ const Svg = ({ type }: { type: Type }) => {
       )}
     </svg>
   );
-};
+});
 
-export const TextAlign = () => {
+Svg.displayName = 'TextAlignSvg';
+
+export const TextAlign = memo(() => {
   const { editor } = useEditorData();
+  const activeAlign = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }): AlignType | null => {
+      if (currentEditor.isActive({ textAlign: 'justify' })) return 'justify';
+      if (currentEditor.isActive({ textAlign: 'center' })) return 'center';
+      if (currentEditor.isActive({ textAlign: 'right' })) return 'right';
+      if (currentEditor.isActive({ textAlign: 'left' })) return 'left';
+      return null;
+    },
+  });
 
   return (
     <>
-      <a title="Alignment Justify" onClick={() => editor.chain().focus().setTextAlign('justify').run()}>
+      <a
+        title="Alignment Justify"
+        className={activeAlign === 'justify' ? 'active' : ''}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => editor.chain().focus().setTextAlign('justify').run()}
+      >
         <Svg type="justify" />
       </a>
-      <a title="Alignment Left" onClick={() => editor.chain().focus().setTextAlign('left').run()}>
+      <a
+        title="Alignment Left"
+        className={activeAlign === 'left' ? 'active' : ''}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => editor.chain().focus().setTextAlign('left').run()}
+      >
         <Svg type="left" />
       </a>
-      <a title="Alignment Center" onClick={() => editor.chain().focus().setTextAlign('center').run()}>
+      <a
+        title="Alignment Center"
+        className={activeAlign === 'center' ? 'active' : ''}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => editor.chain().focus().setTextAlign('center').run()}
+      >
         <Svg type="center" />
       </a>
-      <a title="Alignment Right" onClick={() => editor.chain().focus().setTextAlign('right').run()}>
+      <a
+        title="Alignment Right"
+        className={activeAlign === 'right' ? 'active' : ''}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => editor.chain().focus().setTextAlign('right').run()}
+      >
         <Svg type="right" />
       </a>
     </>
   );
-};
+});
+
+TextAlign.displayName = 'TextAlignMenuItem';

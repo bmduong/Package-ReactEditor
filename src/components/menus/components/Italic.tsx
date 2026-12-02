@@ -1,13 +1,19 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
-export const Italic = () => {
+export const Italic = memo(() => {
   const { editor } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) => currentEditor.isActive('italic'),
+  });
 
   return (
     <a
       title="Italic"
-      className={editor.isActive('italic') ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => editor.chain().focus().toggleItalic().run()}
     >
       <svg
@@ -27,4 +33,6 @@ export const Italic = () => {
       </svg>
     </a>
   );
-};
+});
+
+Italic.displayName = 'ItalicMenuItem';

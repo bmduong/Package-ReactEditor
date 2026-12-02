@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { memo } from 'react';
+import { useEditorState } from '@tiptap/react';
 import { useEditorData } from '../../../hooks';
 
 type Level = 1 | 2 | 3 | 4 | 5 | 6;
 
-const Svg = ({ level }: { level: Level }) => {
+const Svg = memo(({ level }: { level: Level }) => {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -65,18 +66,28 @@ const Svg = ({ level }: { level: Level }) => {
       )}
     </svg>
   );
-};
+});
 
-export const Heading = ({ level }: { level: Level }) => {
+Svg.displayName = 'HeadingSvg';
+
+export const Heading = memo(({ level }: { level: Level }) => {
   const { editor } = useEditorData();
+  const isActive = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      currentEditor.isActive('heading', { level }),
+  });
 
   return (
     <a
       title={`Heading ${level}`}
-      className={editor.isActive({ level }) ? 'active' : ''}
+      className={isActive ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => editor.chain().focus().toggleHeading({ level }).run()}
     >
       <Svg level={level} />
     </a>
   );
-};
+});
+
+Heading.displayName = 'HeadingMenuItem';

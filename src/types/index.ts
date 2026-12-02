@@ -1,4 +1,4 @@
-import { FocusEventHandler } from 'react';
+import React, { FocusEventHandler } from 'react';
 
 export type MenuItem =
   | ''
@@ -44,8 +44,8 @@ export type EditorProps = {
 };
 
 export type EditorConfig = {
-  placeholder: string;
-  menubar: MenuItems;
+  placeholder?: string;
+  menubar?: MenuItems;
   className?: string;
   readOnly?: boolean;
   popupLink?: (previousUrl: string, submit: (url: string) => void) => void;
@@ -53,4 +53,12 @@ export type EditorConfig = {
   uploadFile?: (files: FileList | File[]) => Promise<FileItem[]>;
   getSuggestion?: (query: string) => Array<SuggestionItem>;
   trigger?: (e: React.MouseEvent<HTMLDivElement>) => boolean;
+};
+
+export type ResolvedEditorConfig = Omit<
+  EditorConfig,
+  'placeholder' | 'menubar'
+> & {
+  placeholder: string;
+  menubar: MenuItems;
 };

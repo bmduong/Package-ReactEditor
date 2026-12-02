@@ -1,5 +1,10 @@
-import React, { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useState } from 'react';
-import { mergeAttributes, ReactRenderer, useEditor } from '@tiptap/react';
+import { memo, useEffect, useMemo, useRef } from 'react';
+import {
+  Editor as TiptapEditor,
+  mergeAttributes,
+  ReactRenderer,
+  useEditor,
+} from '@tiptap/react';
 import Placeholder from '@tiptap/extension-placeholder';
 import Underline from '@tiptap/extension-underline';
 import Strike from '@tiptap/extension-strike';
@@ -18,304 +23,419 @@ import Heading from '@tiptap/extension-heading';
 import TextAlign from '@tiptap/extension-text-align';
 import Image from '@tiptap/extension-image';
 import Mention from '@tiptap/extension-mention';
-import { SuggestionProps, SuggestionKeyDownProps } from '@tiptap/suggestion';
-import tippy from 'tippy.js';
+import { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
+import tippy, { Instance as TippyInstance } from 'tippy.js';
 
-import { EditorConfig, EditorProps } from '../types';
+import {
+  EditorProps,
+  MenuItems,
+  ResolvedEditorConfig,
+  SuggestionItem,
+} from '../types';
 import { EditorProvider } from '../contexts/editor';
+import {
+  extractDataUrlImagesFromHtml,
+  extractImageFiles,
+  hasNonImageHtmlContent,
+  insertImageFiles,
+} from '../utils/image';
+import { extractNonImageFiles, insertUploadedFiles } from '../utils/file';
+import { MentionList, MentionListRef } from './MentionList';
+import { UploadPlaceholder } from '../extensions/uploadPlaceholder';
 import EditorMenu from './menus';
 import EditorContent from './content';
 
-export const Editor = memo(({
-  config,
-  value,
-  onChange,
-  onFocus,
-  onBlur,
-}: EditorProps) => {
-  const setting: EditorConfig = {
-    placeholder: 'Enter content...',
-    menubar: [
-      'bold',
-      'italic',
-      'underline',
-      'strike',
-      'bullet-list',
-      'ordered-list',
-      'text-align',
-    ],
-  };
+const DEFAULT_PLACEHOLDER = 'Enter content...';
+const DEFAULT_MENUBAR: MenuItems = [
+  'bold',
+  'italic',
+  'underline',
+  'strike',
+  'bullet-list',
+  'ordered-list',
+  'text-align',
+];
+const HEADING_ITEMS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
-  const mergedConfig = Object.assign(setting, config);
-  const extensions = useMemo(() => {
-    const extensions: any[] = [
-      Document,
-      Paragraph,
-      Text,
-      Placeholder.configure({
-        placeholder: mergedConfig.placeholder,
-      }),
-    ];
+export const Editor = memo(
+  ({ config, value, onChange, onFocus, onBlur }: EditorProps) => {
+    const mergedConfig: ResolvedEditorConfig = {
+      ...config,
+      placeholder: config?.placeholder ?? DEFAULT_PLACEHOLDER,
+      menubar: config?.menubar ?? DEFAULT_MENUBAR,
+    };
 
-    if (mergedConfig.menubar.includes('bold')) {
-      extensions.push(Bold);
-    }
+    const isReadOnly = mergedConfig.readOnly === true;
+    const menubarKey = mergedConfig.menubar.join(',');
 
-    if (mergedConfig.menubar.includes('italic')) {
-      extensions.push(Italic);
-    }
+    // Keep latest config & callbacks in refs so TipTap handlers never capture stale closures
+    // and consumers passing inline config/onChange objects do not trigger editor churn.
+    const configRef = useRef<ResolvedEditorConfig>(mergedConfig);
+    configRef.current = mergedConfig;
 
-    if (mergedConfig.menubar.includes('underline')) {
-      extensions.push(Underline);
-    }
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
 
-    if (mergedConfig.menubar.includes('strike')) {
-      extensions.push(Strike);
-    }
+    const editorRef = useRef<TiptapEditor | null>(null);
+    const lastEmittedHtmlRef = useRef<string | null>(null);
 
-    if (mergedConfig.menubar.includes('link')) {
-      extensions.push(
-        Link.configure({
-          autolink: true,
-          defaultProtocol: 'https',
-          protocols: ['http', 'https'],
+    const stableMenubar = useMemo(
+      () => mergedConfig.menubar,
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [menubarKey],
+    );
+
+    const extensions = useMemo(() => {
+      const menubarSet = new Set(stableMenubar);
+      const list: any[] = [
+        Document,
+        Paragraph,
+        Text,
+        Placeholder.configure({
+          placeholder: mergedConfig.placeholder,
         }),
-      );
-    }
+      ];
 
-    if (mergedConfig.menubar.includes('image')) {
-      extensions.push(
-        Image.configure({
-          inline: true,
-          allowBase64: true,
-        }),
-      );
-    }
-
-    if (mergedConfig.menubar.includes('mention')) {
-      const Content = forwardRef((props: SuggestionProps, ref) => {
-        const [selectedIndex, setSelectedIndex] = useState(0);
-
-        const selectItem = (index: number) => {
-          const item = props.items[index];
-
-          if (item) {
-            props.command(item);
-          }
-        };
-
-        const upHandler = () => {
-          setSelectedIndex(
-            (selectedIndex + props.items.length - 1) % props.items.length,
-          );
-        };
-
-        const downHandler = () => {
-          setSelectedIndex((selectedIndex + 1) % props.items.length);
-        };
-
-        const enterHandler = () => {
-          selectItem(selectedIndex);
-        };
-
-        useImperativeHandle(ref, () => ({
-          onKeyDown: ({ event }: any) => {
-            if (event.key === 'ArrowUp') {
-              upHandler();
-              return true;
-            }
-
-            if (event.key === 'ArrowDown') {
-              downHandler();
-              return true;
-            }
-
-            if (event.key === 'Enter') {
-              enterHandler();
-              return true;
-            }
-
-            return false;
-          },
-        }));
-
-        return (
-          <div className="dropdown-suggestion">
-            {props.items.length ? (
-              props.items.map((item, index: number) => (
-                <a
-                  className={index === selectedIndex ? 'is-selected' : ''}
-                  key={index}
-                  onClick={() => selectItem(index)}
-                >
-                  {item.label}
-                </a>
-              ))
-            ) : (
-              <div className="item">No result</div>
-            )}
-          </div>
-        );
-      });
-
-      extensions.push(
-        Mention.configure({
-          renderHTML({ node, options }) {
-            return [
-              'span',
-              mergeAttributes({
-                class: 'mention',
-              }, options.HTMLAttributes),
-              `${options.suggestion.char || '@'}${node.attrs.label}`,
-            ];
-          },
-          suggestion: {
-            char: '@',
-            items: ({ query }: { query: string }) => {
-              return mergedConfig.getSuggestion
-                ? mergedConfig.getSuggestion(query)
-                : [];
-            },
-            render() {
-              let component: any;
-              let popup: any;
-
-              return {
-                onStart(props: SuggestionProps) {
-                  component = new ReactRenderer(Content, {
-                    props,
-                    editor: props.editor,
-                  });
-
-                  // @ts-ignore
-                  popup = tippy('body', {
-                    getReferenceClientRect: props.clientRect,
-                    appendTo: () => document.body,
-                    content: component.element,
-                    showOnCreate: true,
-                    interactive: true,
-                    trigger: 'manual',
-                    placement: 'bottom-start',
-                  });
-                },
-                onUpdate(props: SuggestionProps) {
-                  component.updateProps(props);
-
-                  if (!props.clientRect) {
-                    return;
-                  }
-
-                  popup?.[0]?.setProps({
-                    getReferenceClientRect: props.clientRect,
-                  });
-                },
-
-                onKeyDown(props: SuggestionKeyDownProps) {
-                  if (props.event.key === 'Escape') {
-                    popup?.[0]?.hide();
-
-                    return true;
-                  }
-
-                  return component.ref?.onKeyDown(props);
-                },
-                onExit() {
-                  popup?.[0]?.destroy();
-                  component?.destroy();
-                },
-              };
-            },
-          },
-        }),
-      );
-    }
-
-    if (mergedConfig.menubar.includes('blockquote')) {
-      extensions.push(Blockquote);
-    }
-
-    if (
-      mergedConfig.menubar.includes('bullet-list') ||
-      mergedConfig.menubar.includes('ordered-list')
-    ) {
-      extensions.push(ListItem);
-    }
-
-    if (mergedConfig.menubar.includes('bullet-list')) {
-      extensions.push(BulletList);
-    }
-
-    if (mergedConfig.menubar.includes('ordered-list')) {
-      extensions.push(OrderedList);
-    }
-
-    if (mergedConfig.menubar.includes('code-block')) {
-      extensions.push(CodeBlock);
-    }
-
-    if (
-      mergedConfig.menubar.find((a) =>
-        ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(a),
-      )
-    ) {
-      extensions.push(Heading);
-    }
-
-    if (mergedConfig.menubar.includes('text-align')) {
-      extensions.push(
-        TextAlign.configure({
-          types: ['paragraph'],
-        }),
-      );
-    }
-
-    return extensions;
-  }, [mergedConfig]);
-
-  const editor = useEditor({
-    extensions,
-    content: value,
-    onUpdate: (e) => {
-      if (onChange) {
-        onChange(e.editor.getHTML());
+      if (menubarSet.has('bold')) {
+        list.push(Bold);
       }
-    },
-  });
 
-  useEffect(() => {
-    if (editor) {
-      editor.setOptions({
-        editable: mergedConfig.readOnly === true ? false : true
-      });
+      if (menubarSet.has('italic')) {
+        list.push(Italic);
+      }
+
+      if (menubarSet.has('underline')) {
+        list.push(Underline);
+      }
+
+      if (menubarSet.has('strike')) {
+        list.push(Strike);
+      }
+
+      if (menubarSet.has('link')) {
+        list.push(
+          Link.configure({
+            autolink: true,
+            defaultProtocol: 'https',
+            protocols: ['http', 'https'],
+          }),
+        );
+      }
+
+      if (menubarSet.has('image')) {
+        list.push(
+          Image.configure({
+            inline: true,
+            allowBase64: true,
+          }),
+        );
+      }
+
+      if (menubarSet.has('image') || menubarSet.has('file')) {
+        list.push(UploadPlaceholder);
+      }
+
+      if (menubarSet.has('mention')) {
+        list.push(
+          Mention.configure({
+            renderHTML({ node, options }) {
+              return [
+                'span',
+                mergeAttributes(
+                  {
+                    class: 'mention',
+                  },
+                  options.HTMLAttributes,
+                ),
+                `${options.suggestion.char || '@'}${node.attrs.label}`,
+              ];
+            },
+            suggestion: {
+              char: '@',
+              items: ({ query }: { query: string }) => {
+                return configRef.current.getSuggestion
+                  ? configRef.current.getSuggestion(query)
+                  : [];
+              },
+              render() {
+                let component: ReactRenderer<
+                  MentionListRef,
+                  SuggestionProps<SuggestionItem>
+                > | null = null;
+                let popup: TippyInstance[] | null = null;
+
+                return {
+                  onStart(props: SuggestionProps<SuggestionItem>) {
+                    component = new ReactRenderer(MentionList, {
+                      props,
+                      editor: props.editor,
+                    });
+
+                    if (!props.clientRect) {
+                      return;
+                    }
+
+                    popup = tippy('body', {
+                      getReferenceClientRect: props.clientRect as () => DOMRect,
+                      appendTo: () => document.body,
+                      content: component.element,
+                      showOnCreate: true,
+                      interactive: true,
+                      trigger: 'manual',
+                      placement: 'bottom-start',
+                    });
+                  },
+                  onUpdate(props: SuggestionProps<SuggestionItem>) {
+                    component?.updateProps(props);
+
+                    if (!props.clientRect) {
+                      return;
+                    }
+
+                    popup?.[0]?.setProps({
+                      getReferenceClientRect: props.clientRect as () => DOMRect,
+                    });
+                  },
+                  onKeyDown(props: SuggestionKeyDownProps) {
+                    if (props.event.key === 'Escape') {
+                      popup?.[0]?.hide();
+                      return true;
+                    }
+
+                    return component?.ref?.onKeyDown(props) ?? false;
+                  },
+                  onExit() {
+                    popup?.[0]?.destroy();
+                    popup = null;
+                    component?.destroy();
+                    component = null;
+                  },
+                };
+              },
+            },
+          }),
+        );
+      }
+
+      if (menubarSet.has('blockquote')) {
+        list.push(Blockquote);
+      }
+
+      if (menubarSet.has('bullet-list') || menubarSet.has('ordered-list')) {
+        list.push(ListItem);
+      }
+
+      if (menubarSet.has('bullet-list')) {
+        list.push(BulletList);
+      }
+
+      if (menubarSet.has('ordered-list')) {
+        list.push(OrderedList);
+      }
+
+      if (menubarSet.has('code-block')) {
+        list.push(CodeBlock);
+      }
+
+      if (HEADING_ITEMS.some((item) => menubarSet.has(item as any))) {
+        list.push(Heading);
+      }
+
+      if (menubarSet.has('text-align')) {
+        list.push(
+          TextAlign.configure({
+            types: ['heading', 'paragraph'],
+          }),
+        );
+      }
+
+      return list;
+    }, [stableMenubar, mergedConfig.placeholder]);
+
+    const editor = useEditor({
+      extensions,
+      content: value ?? '',
+      editable: !isReadOnly,
+      shouldRerenderOnTransaction: false,
+      editorProps: {
+        handlePaste: (_view, event) => {
+          const currentEditor = editorRef.current;
+          if (
+            !currentEditor ||
+            !currentEditor.isEditable ||
+            !currentEditor.schema.nodes.image
+          ) {
+            return false;
+          }
+
+          const clipboardData = event.clipboardData;
+          if (!clipboardData) {
+            return false;
+          }
+
+          const html = clipboardData.getData('text/html');
+          const imageFiles = extractImageFiles(clipboardData);
+
+          if (imageFiles.length > 0) {
+            // Preserve rich text/table paste from apps like Word/Excel that also
+            // attach a bitmap image/png preview alongside text/html.
+            if (html && hasNonImageHtmlContent(html)) {
+              return false;
+            }
+
+            event.preventDefault();
+            void insertImageFiles(
+              currentEditor,
+              imageFiles,
+              configRef.current.uploadImage,
+              { renameFiles: true },
+            );
+            return true;
+          }
+
+          // Handle HTML snippets containing only inline base64 images when uploadImage is configured.
+          if (html && configRef.current.uploadImage) {
+            const dataUrlFiles = extractDataUrlImagesFromHtml(html);
+            if (dataUrlFiles.length > 0) {
+              event.preventDefault();
+              void insertImageFiles(
+                currentEditor,
+                dataUrlFiles,
+                configRef.current.uploadImage,
+                { renameFiles: true },
+              );
+              return true;
+            }
+          }
+
+          return false;
+        },
+        handleDrop: (view, event, _slice, moved) => {
+          if (moved) {
+            return false;
+          }
+
+          const currentEditor = editorRef.current;
+          if (!currentEditor || !currentEditor.isEditable) {
+            return false;
+          }
+
+          const imageFiles = currentEditor.schema.nodes.image
+            ? extractImageFiles(event.dataTransfer)
+            : [];
+
+          if (imageFiles.length > 0) {
+            event.preventDefault();
+            const coords = view.posAtCoords({
+              left: event.clientX,
+              top: event.clientY,
+            });
+
+            void insertImageFiles(
+              currentEditor,
+              imageFiles,
+              configRef.current.uploadImage,
+              {
+                insertPos: coords?.pos,
+                renameFiles: false,
+              },
+            );
+            return true;
+          }
+
+          if (
+            configRef.current.menubar.includes('file') &&
+            configRef.current.uploadFile
+          ) {
+            const otherFiles = extractNonImageFiles(event.dataTransfer);
+            if (otherFiles.length > 0) {
+              event.preventDefault();
+              const coords = view.posAtCoords({
+                left: event.clientX,
+                top: event.clientY,
+              });
+
+              void insertUploadedFiles(
+                currentEditor,
+                otherFiles,
+                configRef.current.uploadFile,
+                { insertPos: coords?.pos },
+              );
+              return true;
+            }
+          }
+
+          return false;
+        },
+      },
+      onUpdate: ({ editor: currentEditor }) => {
+        if (!onChangeRef.current) {
+          lastEmittedHtmlRef.current = null;
+          return;
+        }
+
+        const html = currentEditor.getHTML();
+        lastEmittedHtmlRef.current = html;
+        onChangeRef.current(html);
+      },
+    });
+
+    editorRef.current = editor;
+
+    useEffect(() => {
+      if (editor && editor.isEditable === isReadOnly) {
+        editor.setEditable(!isReadOnly, false);
+      }
+    }, [editor, isReadOnly]);
+
+    useEffect(() => {
+      if (!editor || value === undefined) {
+        return;
+      }
+
+      if (value === lastEmittedHtmlRef.current) {
+        return;
+      }
+
+      if (value === '' && editor.isEmpty) {
+        lastEmittedHtmlRef.current = '';
+        return;
+      }
+
+      const currentHtml = editor.getHTML();
+      if (value !== currentHtml) {
+        editor.commands.setContent(value, false);
+        lastEmittedHtmlRef.current = editor.getHTML();
+      } else {
+        lastEmittedHtmlRef.current = currentHtml;
+      }
+    }, [editor, value]);
+
+    const store = useMemo(
+      () => (editor ? { editor, configRef } : null),
+      [editor],
+    );
+
+    if (!editor || !store) {
+      return null;
     }
-  }, [editor, mergedConfig.readOnly]);
 
-  useEffect(() => {
-    if (editor && value !== editor.getHTML()) {
-      editor.commands.setContent(value || '');
-    }
-  }, [editor, value]);
+    return (
+      <EditorProvider store={store}>
+        <div
+          className={
+            mergedConfig.className
+              ? `editor ${mergedConfig.className}`
+              : 'editor'
+          }
+        >
+          <EditorContent onFocus={onFocus} onBlur={onBlur} />
 
-  if (!editor) {
-    return null;
-  }
+          {!isReadOnly && <EditorMenu items={stableMenubar} />}
+        </div>
+      </EditorProvider>
+    );
+  },
+);
 
-  const store = {
-    editor,
-    config: mergedConfig,
-  };
-
-  return (
-    <EditorProvider store={store}>
-      <div
-        className={`editor ${mergedConfig.className || ''}`}
-      >
-        <EditorContent onFocus={onFocus} onBlur={onBlur} />
-
-        {!mergedConfig.readOnly && (
-          <EditorMenu items={mergedConfig.menubar} />
-        )}
-      </div>
-    </EditorProvider>
-  )
-});
+Editor.displayName = 'Editor';

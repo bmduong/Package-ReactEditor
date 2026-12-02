@@ -36,7 +36,7 @@ export default [
 			"@tiptap/extension-text",
 			"@tiptap/extension-text-align",
 			"@tiptap/extension-underline",
-			"@tiptap/pm",
+			/^@tiptap\/pm/,
 			"@tiptap/react",
 			"@tiptap/suggestion",
 			"react",
@@ -51,6 +51,5 @@ export default [
 				inject: true,
 			}),
 		],
-	}
+	},
 ];
-
